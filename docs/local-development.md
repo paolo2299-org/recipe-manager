@@ -2,13 +2,15 @@
 
 ## Plain-language previews
 
-This repository includes `.agents/skills/dev-app/`, a project-scoped Codex skill.
+Codex and Google Antigravity discover the repository's `.agents/skills/dev-app/`
+directory. Claude Code discovers the same skill through the checked-in
+`.claude/skills/dev-app` symlink. To invoke it explicitly, use `$dev-app` in
+Codex or `/dev-app` in Claude Code and Antigravity.
+
 Say **"please run the app"**, **"stop the app"**, or
 **"I'm finished testing, clean up this environment"**. The agent chooses a name,
 uses this task's worktree, reports the URL, and applies the existing cleanup
-checks. No user-level skill installation is needed on the Mac or VPS. New
-worktrees inherit it from Git; older worktrees need a commit containing the skill.
-The explicit fallback is `$dev-app`. This skill does not apply to other projects.
+checks. New clones and worktrees inherit the skill and symlink from Git.
 
 ## Managed worktrees for parallel tasks
 
