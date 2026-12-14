@@ -7,10 +7,10 @@ directory. Claude Code discovers the same skill through the checked-in
 `.claude/skills/dev-app` symlink. To invoke it explicitly, use `$dev-app` in
 Codex or `/dev-app` in Claude Code and Antigravity.
 
-Say **"please run the app"**, **"stop the app"**, or
-**"I'm finished testing, clean up this environment"**. The agent chooses a name,
-uses this task's worktree, reports the URL, and applies the existing cleanup
-checks. New clones and worktrees inherit the skill and symlink from Git.
+In a session opened in the project's checkout or worktree, say **"please run the app"**.
+The skill sets up and starts the preview, then reports its URL. Say
+**"stop the app"** to stop the server. Use the managed worktree commands in
+this guide when you want to create or remove a separate environment manually.
 
 ## Managed worktrees for parallel tasks
 

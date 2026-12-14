@@ -15,7 +15,7 @@ Main stack:
 
 ## Local Development
 
-For plain-language preview/start/stop/cleanup requests, use this repository's
+To start, restart, stop, or get the preview URL, use this repository's
 `.agents/skills/dev-app/SKILL.md`. It is project-scoped on both the Mac and VPS.
 
 Use a worktree-local Python environment for development and tests. CI uses the
@@ -31,16 +31,15 @@ Primary commands:
 - `make dev-clean` when its scratch SQLite data is no longer needed
 - `make test` to run pytest in the virtualenv
 
-**For LLM agents (Claude, Codex, etc.):** use a separate Git worktree. Reuse the
-current task's suitable worktree rather than creating one each turn. For a new
-environment, run `make worktree-create NAME=<unique-task-name>` from a clean,
+Use the checkout or worktree already open for the task. To manually create a
+managed environment, run `make worktree-create NAME=<unique-task-name>` from a clean,
 retained checkout. It creates `codex/<unique-task-name>` and prints the path.
 Run `make setup` there once, then `make dev-start` and `make test`. Report the
 environment name, branch, path, URL and Playwright session from `.dev/session.json`.
 
 Leave the environment and server available while the user tests or intends to
 resume. A turn ending or phone disconnecting is NOT authorization to clean up.
-When the user says they are finished with this environment:
+When the user requests removal of a managed worktree:
 
 1. Close only its named Playwright session if you opened one (never `close-all`).
 2. From a retained checkout, run `make worktree-check NAME=<name>`.
