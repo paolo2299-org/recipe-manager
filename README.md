@@ -24,7 +24,7 @@ Deploy on your own server using Docker Compose and Caddy. Follow the
 - [Self-hosting on your own server](docs/self-hosting.md) — Docker Compose + Caddy setup on a VM
 - [MCP server](docs/mcp.md) — connecting Claude Code, Claude Desktop and Codex to your recipes
 - [MCP authentication decision record](docs/mcp-oauth.md) — why a bearer token, and the plan for OAuth
-- [Minimal single-user OAuth plan](docs/mcp-oauth-minimal-plan.md) — the proposed way to add OAuth for claude.ai and ChatGPT
+- [MCP OAuth design](docs/designs/mcp-oauth-design.md) — the proposed way to add OAuth for claude.ai and ChatGPT
 
 Private native-development settings can be shared across worktrees without
 committing secrets: see [private development configuration](docs/local-development.md#private-configuration-shared-by-worktrees).
