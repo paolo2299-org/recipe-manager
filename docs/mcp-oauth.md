@@ -1,8 +1,9 @@
 # MCP authentication: decision record and OAuth plan
 
 Status: the [MCP server](mcp.md) uses a static bearer token (`MCP_TOKEN`).
-OAuth is deferred. If we add it, the preferred implementation is the
-Authlib-based prototype on branch `codex/mcp-oauth-authlib`.
+OAuth is deferred. If we add it, follow the
+[minimal single-user OAuth plan](mcp-oauth-minimal-plan.md), which replaces the
+Authlib-based prototype on branch `codex/mcp-oauth-authlib` described below.
 
 ## Why MCP needs its own authentication
 
