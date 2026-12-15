@@ -1,8 +1,8 @@
 # MCP server
 
 The app exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io)
-endpoint at `/mcp`, so AI tools such as Claude Code, Claude Desktop and Codex can
-search your recipes and read them in full.
+endpoint at `/mcp`, so claude.ai, the Claude desktop and mobile apps, and
+ChatGPT can search your recipes and read them in full.
 
 Tools:
 
@@ -10,70 +10,73 @@ Tools:
   `query` to list the most recent recipes
 - `get_recipe` — full recipe, including ingredients and steps, by id
 
+Connectors sign in with OAuth, using a small authorization server built into the
+app. It has one user, the web app's login, and approving a connection is part of
+that login. See the [MCP OAuth design](designs/mcp-oauth-design.md) for details.
+
 ## Enabling it
 
-The endpoint is off until `MCP_TOKEN` is set. Generate a token of at least 32
-characters and add it to the server's `.env`:
+The endpoint and its OAuth sign-in are off until both of these are set in the
+server's environment:
 
 ```bash
-python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+# Comma-separated exact callback URIs of the connectors you use.
+MCP_OAUTH_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback
+# This site's public base URL. Every OAuth URL is built from it.
+MCP_OAUTH_ISSUER=https://recipes.example.com
 ```
 
-Clients send it as `Authorization: Bearer <token>`. It is separate from the web
-login: a browser session does not grant MCP access, and the token does not grant
-access to the web UI. Anyone holding the token can read every recipe, so treat it
-like a password and only use it over HTTPS. To revoke it, change `MCP_TOKEN` and
-restart the app.
+In production both must be `https://`, and `AUTH_ENABLED=true` is required,
+because the login is what protects the approval step. Restart the app after
+changing them.
 
-## Connecting clients
+## Connecting claude.ai
 
-In the examples below, `RECIPES_MCP_TOKEN` is an environment variable holding the
-token on the client machine, and `https://recipes.example.com` is your server.
+1. Sign in to Recipe Manager, open **Connections** and press **Connect a new
+   app**. The server then accepts one new connection in the next 10 minutes.
+2. In claude.ai, add a custom connector with the URL
+   `https://recipes.example.com/mcp`.
+3. When claude.ai opens the sign-in page, log in to Recipe Manager if asked,
+   check that the page names `claude.ai`, and press **Allow**.
 
-Claude Code (also used by the Code tab of the Claude desktop app):
+The connector belongs to your claude.ai account, so the Claude desktop and
+mobile apps (including Claude Desktop chat) use it too.
 
-```bash
-claude mcp add --transport http --scope user recipes https://recipes.example.com/mcp --header "Authorization: Bearer $RECIPES_MCP_TOKEN"
-```
+If a sign-in page says "No connection is expected", the server was not armed:
+press **Connect a new app** first. Every claude.ai user shares the same
+callback URI, so this step is what stops a sign-in link that someone else sent
+you from connecting their account to your recipes. Only press **Allow** for a
+connection you have just started yourself.
 
-Codex, in `~/.codex/config.toml`. The Codex CLI, IDE extension and desktop app
-all read this file:
+## Connecting ChatGPT
 
-```toml
-[mcp_servers.recipes]
-url = "https://recipes.example.com/mcp"
-bearer_token_env_var = "RECIPES_MCP_TOKEN"
-```
+1. Add the MCP server in ChatGPT with the URL `https://recipes.example.com/mcp`
+   and copy the exact OAuth callback URI it shows on the server's management
+   page. With this server it is usually
+   `https://chatgpt.com/connector_platform_oauth_redirect`.
+2. Add that URI to `MCP_OAUTH_REDIRECT_URIS` (comma-separated) and restart the
+   app.
+3. Press **Connect a new app** on the Connections page, then finish connecting
+   in ChatGPT and press **Allow**.
 
-`bearer_token_env_var` takes the variable's name, not the token. The desktop
-app reads the variable from its own environment, and macOS apps opened from the
-Dock usually don't see variables exported in `~/.zshrc`. If the desktop app
-gets 401s while the CLI works, do one of these:
+## Revoking access
 
-- Run `launchctl setenv RECIPES_MCP_TOKEN <token>`. This has to be repeated
-  after each reboot.
-- Use `http_headers = { Authorization = "Bearer <token>" }` instead. This
-  stores the token in plain text in the config file.
+The Connections page shows how many connections are active. **Revoke all**
+deletes every access and refresh token at once; each connector then asks you to
+reconnect. There is no per-app revocation.
 
-Claude Desktop chat cannot attach a fixed header to a custom connector, so use
-the `mcp-remote` bridge in `claude_desktop_config.json` instead:
+Access tokens last one hour. Refresh tokens last 30 days and are replaced on
+every use, so a connector used at least once a month stays connected.
 
-```json
-{
-  "mcpServers": {
-    "recipes": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://recipes.example.com/mcp",
-               "--header", "Authorization: Bearer ${RECIPES_MCP_TOKEN}"],
-      "env": {"RECIPES_MCP_TOKEN": "<token>"}
-    }
-  }
-}
-```
+Codes and tokens are stored only as SHA-256 hashes. A browser session does not
+grant MCP access, and an MCP token does not grant access to the web UI.
 
-claude.ai, the Claude mobile apps and ChatGPT connectors require OAuth and are
-not supported by this endpoint. See [MCP authentication](mcp-oauth.md) for why,
-and for the plan to add OAuth (with Authlib) if that changes.
+## Unsupported clients
+
+Claude Code and Codex are not supported. The static bearer token they used
+(`MCP_TOKEN`) has been removed, and loopback redirects for desktop and CLI
+sign-in are not accepted. See [MCP authentication](mcp-oauth.md) for the
+history.
 
 ## Protocol notes
 

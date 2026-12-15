@@ -1,9 +1,8 @@
 # MCP authentication: decision record and OAuth plan
 
-Status: the [MCP server](mcp.md) uses a static bearer token (`MCP_TOKEN`).
-OAuth is deferred. If we add it, follow the
-[MCP OAuth design](designs/mcp-oauth-design.md), which replaces the
-Authlib-based prototype on branch `codex/mcp-oauth-authlib` described below.
+Status: OAuth is implemented per the
+[MCP OAuth design](designs/mcp-oauth-design.md); `MCP_TOKEN` was removed.
+The sections below record the earlier decision and the prototypes.
 
 ## Why MCP needs its own authentication
 
@@ -90,7 +89,10 @@ Other details:
 - `MCP_ENABLED=true` turns it on. In production it requires `AUTH_ENABLED`,
   because the consent step relies on the login.
 
-## Preferred implementation: Authlib
+## Preferred implementation: Authlib (historical)
+
+*Superseded: the [MCP OAuth design](designs/mcp-oauth-design.md#alternative-c-authlib-based-oauth-server-branch-codexmcp-oauth-authlib)
+explains why a small hand-written server replaced this preference.*
 
 Authlib provides the parts that are easiest to get subtly wrong:
 
@@ -133,7 +135,10 @@ Decisions to keep if we pick this up:
   - Bad redirect URIs return `invalid_redirect_uri` rather than
     `invalid_client_metadata`.
 
-## Picking it up later
+## Picking it up later (historical)
+
+*Superseded: OAuth was implemented per the
+[MCP OAuth design](designs/mcp-oauth-design.md) instead of reviving this branch.*
 
 The prototype branches are kept on GitHub. To revive the Authlib version:
 
