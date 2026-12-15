@@ -24,6 +24,47 @@ def auth_client(auth_app):
     return auth_app.test_client()
 
 
+@pytest.fixture
+def oauth_auth_client(tmp_path):
+    return create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "auth-test-secret",
+            "AUTH_ENABLED": True,
+            "AUTH_USERNAME": "chef",
+            "AUTH_PASSWORD": "secret",
+            "MCP_OAUTH_REDIRECT_URIS": ["https://claude.ai/api/mcp/auth_callback"],
+            "MCP_OAUTH_ISSUER": "https://recipes.example.com",
+            "DATABASE_PATH": str(tmp_path / "auth-test.db"),
+        }
+    ).test_client()
+
+
+class TestMcpOAuthGuard:
+    @pytest.mark.parametrize(
+        "method, path",
+        [
+            ("get", "/.well-known/oauth-protected-resource"),
+            ("get", "/.well-known/oauth-protected-resource/mcp"),
+            ("get", "/.well-known/oauth-authorization-server"),
+            ("post", "/register"),
+            ("post", "/token"),
+        ],
+    )
+    def test_public_endpoints_skip_login(self, oauth_auth_client, method, path):
+        response = getattr(oauth_auth_client, method)(path)
+
+        assert response.status_code in {200, 400}
+        assert "Location" not in response.headers
+
+    @pytest.mark.parametrize("path", ["/authorize", "/oauth/connections"])
+    def test_owner_pages_redirect_to_login(self, oauth_auth_client, path):
+        response = oauth_auth_client.get(path)
+
+        assert response.status_code == 302
+        assert response.headers["Location"].startswith("/login")
+
+
 class TestAuthGuard:
     def test_protected_route_redirects_to_login(self, auth_client):
         response = auth_client.get("/")

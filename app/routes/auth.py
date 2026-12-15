@@ -13,11 +13,21 @@ from flask import (
     url_for,
 )
 
+from app.mcp.oauth import PUBLIC_ENDPOINTS as MCP_OAUTH_PUBLIC_ENDPOINTS
 
 bp = Blueprint("auth", __name__)
 
 # MCP clients authenticate with their own bearer token, not the login session.
-EXEMPT_ENDPOINTS = {"auth.login", "static", "recipes.health", "mcp.endpoint", "mcp.not_allowed"}
+# OAuth metadata, /register and /token are called by the connector's servers;
+# /authorize and the Connections page stay behind login.
+EXEMPT_ENDPOINTS = {
+    "auth.login",
+    "static",
+    "recipes.health",
+    "mcp.endpoint",
+    "mcp.not_allowed",
+    *MCP_OAUTH_PUBLIC_ENDPOINTS,
+}
 
 
 def auth_enabled():

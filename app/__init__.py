@@ -1,6 +1,7 @@
 """Flask application factory."""
 
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from flask import Flask
@@ -36,18 +37,42 @@ def validate_auth_config(app: Flask) -> None:
         )
 
 
-MIN_MCP_TOKEN_LENGTH = 32
+def _oauth_url_allowed(url: str, *, production: bool) -> bool:
+    """https anywhere; http only for 127.0.0.1 outside production."""
+    parts = urlsplit(url)
+    if not parts.hostname:
+        return False
+    if parts.scheme == "https":
+        return True
+    return parts.scheme == "http" and not production and parts.hostname == "127.0.0.1"
 
 
-def validate_mcp_config(app: Flask) -> None:
-    if app.config.get("TESTING"):
+def validate_mcp_oauth_config(app: Flask) -> None:
+    redirect_uris = app.config.get("MCP_OAUTH_REDIRECT_URIS") or []
+    if not redirect_uris:
         return
 
-    token = app.config.get("MCP_TOKEN", "")
-    if token and len(token) < MIN_MCP_TOKEN_LENGTH:
+    production = bool(app.config.get("IS_PRODUCTION")) and not app.config.get("TESTING")
+    if production and not app.config.get("AUTH_ENABLED"):
         raise RuntimeError(
-            f"MCP_TOKEN must be at least {MIN_MCP_TOKEN_LENGTH} characters."
+            "MCP_OAUTH_REDIRECT_URIS is set, so production requires AUTH_ENABLED=true."
         )
+
+    issuer = app.config.get("MCP_OAUTH_ISSUER", "")
+    if not issuer:
+        raise RuntimeError("MCP_OAUTH_REDIRECT_URIS is set, but MCP_OAUTH_ISSUER is missing.")
+    if not _oauth_url_allowed(issuer, production=production):
+        raise RuntimeError(
+            "MCP_OAUTH_ISSUER must be an https:// URL "
+            "(http://127.0.0.1 is allowed outside production)."
+        )
+
+    for uri in redirect_uris:
+        if not _oauth_url_allowed(uri, production=production):
+            raise RuntimeError(
+                "MCP_OAUTH_REDIRECT_URIS entries must be absolute https:// URLs "
+                f"(http://127.0.0.1 is allowed outside production): {uri!r}"
+            )
 
 
 def create_app(test_config: dict[str, object] | None = None) -> Flask:
@@ -65,7 +90,7 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
 
     validate_secret_key_config(app)
     validate_auth_config(app)
-    validate_mcp_config(app)
+    validate_mcp_oauth_config(app)
 
     from app.storage.db import init_db
     init_db(app)
@@ -76,5 +101,17 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(mcp_bp)
     app.register_blueprint(bp)
+
+    redirect_uris = app.config.get("MCP_OAUTH_REDIRECT_URIS") or []
+    if redirect_uris:
+        from app.mcp.oauth import init_mcp_oauth
+        from app.storage.db import get_db
+
+        init_mcp_oauth(
+            app,
+            get_db=get_db,
+            redirect_uris=list(redirect_uris),
+            issuer=app.config["MCP_OAUTH_ISSUER"],
+        )
 
     return app

@@ -41,6 +41,8 @@ mapping these supported names to string values:
 - `HONEYCOMB_API_KEY`
 - `OTEL_SERVICE_NAME`
 - `DEV_HOST`
+- `MCP_OAUTH_REDIRECT_URIS`
+- `MCP_OAUTH_ISSUER`
 
 Use `DEV_CONFIG_FILE=/absolute/path/to/private.json` for an explicit alternative;
 an explicit missing file is an error. Use `DEV_CONFIG_DISABLED=1` for an isolated
