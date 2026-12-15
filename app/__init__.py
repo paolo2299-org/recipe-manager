@@ -1,6 +1,7 @@
 """Flask application factory."""
 
 import os
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from flask import Flask
@@ -50,6 +51,44 @@ def validate_mcp_config(app: Flask) -> None:
         )
 
 
+def _oauth_url_allowed(url: str, *, production: bool) -> bool:
+    """https anywhere; http only for 127.0.0.1 outside production."""
+    parts = urlsplit(url)
+    if not parts.hostname:
+        return False
+    if parts.scheme == "https":
+        return True
+    return parts.scheme == "http" and not production and parts.hostname == "127.0.0.1"
+
+
+def validate_mcp_oauth_config(app: Flask) -> None:
+    redirect_uris = app.config.get("MCP_OAUTH_REDIRECT_URIS") or []
+    if not redirect_uris:
+        return
+
+    production = bool(app.config.get("IS_PRODUCTION")) and not app.config.get("TESTING")
+    if production and not app.config.get("AUTH_ENABLED"):
+        raise RuntimeError(
+            "MCP_OAUTH_REDIRECT_URIS is set, so production requires AUTH_ENABLED=true."
+        )
+
+    issuer = app.config.get("MCP_OAUTH_ISSUER", "")
+    if not issuer:
+        raise RuntimeError("MCP_OAUTH_REDIRECT_URIS is set, but MCP_OAUTH_ISSUER is missing.")
+    if not _oauth_url_allowed(issuer, production=production):
+        raise RuntimeError(
+            "MCP_OAUTH_ISSUER must be an https:// URL "
+            "(http://127.0.0.1 is allowed outside production)."
+        )
+
+    for uri in redirect_uris:
+        if not _oauth_url_allowed(uri, production=production):
+            raise RuntimeError(
+                "MCP_OAUTH_REDIRECT_URIS entries must be absolute https:// URLs "
+                f"(http://127.0.0.1 is allowed outside production): {uri!r}"
+            )
+
+
 def create_app(test_config: dict[str, object] | None = None) -> Flask:
     app = Flask(__name__)
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
@@ -66,6 +105,7 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
     validate_secret_key_config(app)
     validate_auth_config(app)
     validate_mcp_config(app)
+    validate_mcp_oauth_config(app)
 
     from app.storage.db import init_db
     init_db(app)

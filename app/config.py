@@ -3,6 +3,11 @@
 import os
 
 
+def _split_list(value: str) -> list[str]:
+    """Split a comma-separated setting, stripping whitespace and dropping empties."""
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key")
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB upload limit
@@ -21,6 +26,10 @@ class Config:
     AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD", "")
     # Bearer token for the /mcp endpoint; the endpoint is disabled when unset.
     MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
+    # Exact OAuth redirect URIs for MCP connectors; OAuth is off when empty.
+    MCP_OAUTH_REDIRECT_URIS = _split_list(os.environ.get("MCP_OAUTH_REDIRECT_URIS", ""))
+    # Public base URL used to build every OAuth metadata URL.
+    MCP_OAUTH_ISSUER = os.environ.get("MCP_OAUTH_ISSUER", "").rstrip("/")
 
 
 class DevelopmentConfig(Config):

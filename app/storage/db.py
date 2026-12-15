@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS calories (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_calories_lookup ON calories(name_key, unit_key);
+
+-- MCP OAuth codes, tokens and the arm row. Only SHA-256 hashes are stored.
+CREATE TABLE IF NOT EXISTS oauth_grants (
+    kind       TEXT    NOT NULL,  -- 'code' | 'access' | 'refresh' | 'arm'
+    token_hash TEXT    PRIMARY KEY,
+    client_id  TEXT,
+    expires_at INTEGER NOT NULL,  -- Unix seconds
+    data       TEXT               -- JSON: challenge, redirect_uri, resource (codes only)
+);
+
+CREATE INDEX IF NOT EXISTS idx_oauth_grants_kind_expires ON oauth_grants(kind, expires_at);
 """
 
 
