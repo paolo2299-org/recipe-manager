@@ -117,4 +117,16 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
     app.register_blueprint(mcp_bp)
     app.register_blueprint(bp)
 
+    redirect_uris = app.config.get("MCP_OAUTH_REDIRECT_URIS") or []
+    if redirect_uris:
+        from app.mcp.oauth import init_mcp_oauth
+        from app.storage.db import get_db
+
+        init_mcp_oauth(
+            app,
+            get_db=get_db,
+            redirect_uris=list(redirect_uris),
+            issuer=app.config["MCP_OAUTH_ISSUER"],
+        )
+
     return app

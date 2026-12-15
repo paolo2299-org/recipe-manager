@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Allow access - Recipe Manager{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <article class="auth-card">
+        <h1>Allow access?</h1>
+        <p><strong>{{ redirect_host }}</strong> is asking to read your recipes through the MCP endpoint.</p>
+        <form method="post" action="{{ url_for('mcp_oauth.authorize_decision') }}">
+            {% for name in ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "resource"] %}
+            {% if name in params %}<input type="hidden" name="{{ name }}" value="{{ params[name] }}">{% endif %}
+            {% endfor %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" name="decision" value="allow">Allow</button>
+            <button type="submit" name="decision" value="deny" class="secondary">Deny</button>
+        </form>
+    </article>
+</section>
+{% endblock %}

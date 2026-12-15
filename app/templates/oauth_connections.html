@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Connections - Recipe Manager{% endblock %}
+{% block content %}
+<h1>Connections</h1>
+<p>Active connections: <strong data-testid="connection-count">{{ connection_count }}</strong></p>
+
+{% if minutes_left %}
+<p>Ready for a new connection for about {{ minutes_left }} more minute{{ "s" if minutes_left != 1 }}. Add the connector in the app now.</p>
+{% else %}
+<p>To connect claude.ai or ChatGPT, press Connect a new app, then add the connector in that app within 10 minutes.</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('mcp_oauth.arm') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit">Connect a new app</button>
+</form>
+
+<form method="post" action="{{ url_for('mcp_oauth.revoke_all') }}"
+      onsubmit="return confirm('Disconnect every connected app? Each will need to reconnect.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="secondary">Revoke all</button>
+</form>
+{% endblock %}
