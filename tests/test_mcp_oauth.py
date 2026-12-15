@@ -237,6 +237,16 @@ def connect(client):
     return response.get_json()
 
 
+def call_mcp(client, access_token):
+    init = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test"}},
+    }
+    return client.post("/mcp", json=init, headers={"Authorization": f"Bearer {access_token}"})
+
+
 def access_valid(app, token):
     with app.test_request_context():
         return oauth.verify_access_token(token)
@@ -596,8 +606,27 @@ def test_full_dcr_flow(oauth_client, oauth_app):
     _, query = decide(oauth_client, client_id=client_id)
     tokens = exchange(oauth_client, query["code"], client_id=client_id).get_json()
 
-    assert access_valid(oauth_app, tokens["access_token"])
-    assert not access_valid(oauth_app, "unknown-token")
+    response = call_mcp(oauth_app.test_client(), tokens["access_token"])
+    assert response.status_code == 200
+    assert response.get_json()["result"]["protocolVersion"] == "2025-06-18"
+    assert call_mcp(oauth_app.test_client(), "unknown-token").status_code == 401
+
+
+def test_mcp_rejects_expired_or_revoked_access_token(oauth_client, oauth_app, clock):
+    tokens = connect(oauth_client)
+    mcp = oauth_app.test_client()
+    assert call_mcp(mcp, tokens["access_token"]).status_code == 200
+
+    oauth_client.post("/oauth/revoke-all", data={"csrf_token": csrf(oauth_client)})
+    response = call_mcp(mcp, tokens["access_token"])
+    assert response.status_code == 401
+    assert f'resource_metadata="{ISSUER}/.well-known/oauth-protected-resource/mcp"' in (
+        response.headers["WWW-Authenticate"]
+    )
+
+    fresh = connect(oauth_client)
+    clock(oauth.ACCESS_TTL + 1)
+    assert call_mcp(mcp, fresh["access_token"]).status_code == 401
 
 
 def test_expired_access_token_is_invalid(oauth_client, oauth_app, clock):

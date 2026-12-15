@@ -24,9 +24,7 @@ class Config:
     }
     AUTH_USERNAME = os.environ.get("AUTH_USERNAME", "")
     AUTH_PASSWORD = os.environ.get("AUTH_PASSWORD", "")
-    # Bearer token for the /mcp endpoint; the endpoint is disabled when unset.
-    MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
-    # Exact OAuth redirect URIs for MCP connectors; OAuth is off when empty.
+    # Exact OAuth redirect URIs for MCP connectors; OAuth and /mcp are off when empty.
     MCP_OAUTH_REDIRECT_URIS = _split_list(os.environ.get("MCP_OAUTH_REDIRECT_URIS", ""))
     # Public base URL used to build every OAuth metadata URL.
     MCP_OAUTH_ISSUER = os.environ.get("MCP_OAUTH_ISSUER", "").rstrip("/")

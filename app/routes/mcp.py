@@ -1,11 +1,11 @@
-"""MCP Streamable HTTP endpoint, protected by a static bearer token."""
+"""MCP Streamable HTTP endpoint, protected by OAuth access tokens (app/mcp/oauth.py)."""
 
-import hmac
 import json
 from urllib.parse import urlsplit
 
-from flask import Blueprint, Response, abort, current_app, jsonify, request
+from flask import Blueprint, Response, abort, jsonify, request
 
+from app.mcp.oauth import oauth_enabled, resource_metadata_url, verify_access_token
 from app.mcp.protocol import (
     INVALID_REQUEST,
     PARSE_ERROR,
@@ -20,14 +20,13 @@ bp = Blueprint("mcp", __name__)
 def _unauthorized() -> Response:
     response = jsonify(error="invalid_token")
     response.status_code = 401
-    response.headers["WWW-Authenticate"] = 'Bearer realm="recipe-manager"'
+    response.headers["WWW-Authenticate"] = f'Bearer resource_metadata="{resource_metadata_url()}"'
     return response
 
 
 @bp.before_request
 def require_token() -> Response | None:
-    expected = current_app.config.get("MCP_TOKEN", "")
-    if not expected:
+    if not oauth_enabled():
         abort(404)
 
     # Reject cross-site browser requests (DNS rebinding protection).
@@ -36,9 +35,8 @@ def require_token() -> Response | None:
         abort(403)
 
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(
-        token.strip().encode(), expected.encode()
-    ):
+    token = token.strip()
+    if scheme.lower() != "bearer" or not token or not verify_access_token(token):
         return _unauthorized()
     return None
 

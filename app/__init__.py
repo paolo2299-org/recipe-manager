@@ -37,20 +37,6 @@ def validate_auth_config(app: Flask) -> None:
         )
 
 
-MIN_MCP_TOKEN_LENGTH = 32
-
-
-def validate_mcp_config(app: Flask) -> None:
-    if app.config.get("TESTING"):
-        return
-
-    token = app.config.get("MCP_TOKEN", "")
-    if token and len(token) < MIN_MCP_TOKEN_LENGTH:
-        raise RuntimeError(
-            f"MCP_TOKEN must be at least {MIN_MCP_TOKEN_LENGTH} characters."
-        )
-
-
 def _oauth_url_allowed(url: str, *, production: bool) -> bool:
     """https anywhere; http only for 127.0.0.1 outside production."""
     parts = urlsplit(url)
@@ -104,7 +90,6 @@ def create_app(test_config: dict[str, object] | None = None) -> Flask:
 
     validate_secret_key_config(app)
     validate_auth_config(app)
-    validate_mcp_config(app)
     validate_mcp_oauth_config(app)
 
     from app.storage.db import init_db
