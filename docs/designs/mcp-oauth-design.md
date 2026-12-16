@@ -1,7 +1,7 @@
 # Minimal single-user OAuth for the MCP endpoint
 
 *   **Author:** Paul
-*   **Status:** Proposed
+*   **Status:** Implemented (PR #22; live in production since 2026-12-15)
 *   **Date:** 2026-12-15
 *   **Replaces:** the earlier minimal plan (`docs/mcp-oauth-minimal-plan.md`,
     removed; last present at commit `9ea9294`)
