@@ -26,19 +26,40 @@ def _build_anthropic_client() -> anthropic.Anthropic:
     return anthropic.Anthropic()
 
 
+CLAUDE_MODEL = "claude-opus-5-5"
+
+
 def _call_claude_tool(
     messages: list[dict[str, Any]], tool: dict[str, Any]
 ) -> dict[str, Any]:
-    """Send messages to Claude with forced tool use and return the tool payload."""
+    """Send messages to Claude, asking it to call `tool`, and return the tool payload.
+
+    Claude Opus 5.5 rejects forced tool use (`tool_choice` of type "tool"/"any"),
+    so the tool is offered with `auto` and every prompt names the tool to call;
+    a response without the tool call is treated as an extraction failure.
+    Server-side fallbacks retry on another model if the request is declined.
+    """
     tool_name = tool["name"]
     client = _build_anthropic_client()
-    response = client.messages.create(  # type: ignore[call-overload]
-        model="claude-sonnet-4-6",
-        max_tokens=4096,
+    response = client.beta.messages.create(  # type: ignore[call-overload]
+        model=CLAUDE_MODEL,
+        max_tokens=16000,
+        output_config={"effort": "medium"},
         tools=[tool],
-        tool_choice={"type": "tool", "name": tool_name},
+        tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
         messages=messages,
     )
+
+    if response.stop_reason == "refusal":
+        category = getattr(response.stop_details, "category", None)
+        raise ExtractionError(
+            f"Claude declined the {tool_name} request"
+            + (f" ({category})" if category else "")
+        )
+    if response.stop_reason == "max_tokens":
+        raise ExtractionError(f"Claude's {tool_name} response was cut off")
 
     for block in response.content:
         if block.type == "tool_use" and block.name == tool_name:
