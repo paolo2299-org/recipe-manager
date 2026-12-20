@@ -47,7 +47,7 @@ class TestCallClaude:
     def test_successful_extraction(self, mock_anthropic_cls):
         mock_client = MagicMock()
         mock_anthropic_cls.return_value = mock_client
-        mock_client.messages.create.return_value = _mock_claude_response(SAMPLE_RECIPE)
+        mock_client.beta.messages.create.return_value = _mock_claude_response(SAMPLE_RECIPE)
 
         result = _call_claude([{"role": "user", "content": "test"}])
 
@@ -57,9 +57,35 @@ class TestCallClaude:
     def test_no_tool_call_raises(self, mock_anthropic_cls):
         mock_client = MagicMock()
         mock_anthropic_cls.return_value = mock_client
-        mock_client.messages.create.return_value = _mock_claude_response_no_tool()
+        mock_client.beta.messages.create.return_value = _mock_claude_response_no_tool()
 
         with pytest.raises(ExtractionError, match="did not call"):
+            _call_claude([{"role": "user", "content": "test"}])
+
+    @patch("app.extraction.claude.anthropic.Anthropic")
+    def test_request_uses_opus_without_forced_tool_choice(self, mock_anthropic_cls):
+        mock_client = MagicMock()
+        mock_anthropic_cls.return_value = mock_client
+        mock_client.beta.messages.create.return_value = _mock_claude_response(SAMPLE_RECIPE)
+
+        _call_claude([{"role": "user", "content": "test"}])
+
+        kwargs = mock_client.beta.messages.create.call_args.kwargs
+        assert kwargs["model"] == "claude-opus-5-5"
+        assert kwargs["tool_choice"]["type"] == "auto"
+        assert kwargs["fallbacks"] == "default"
+        assert "thinking" not in kwargs
+
+    @patch("app.extraction.claude.anthropic.Anthropic")
+    def test_refusal_raises(self, mock_anthropic_cls):
+        mock_client = MagicMock()
+        mock_anthropic_cls.return_value = mock_client
+        response = _mock_claude_response_no_tool()
+        response.stop_reason = "refusal"
+        response.stop_details.category = "cyber"
+        mock_client.beta.messages.create.return_value = response
+
+        with pytest.raises(ExtractionError, match="declined"):
             _call_claude([{"role": "user", "content": "test"}])
 
 
@@ -151,7 +177,7 @@ class TestPrefillCalories:
         response.content = [tool_block]
         response.usage.input_tokens = 50
         response.usage.output_tokens = 80
-        mock_client.messages.create.return_value = response
+        mock_client.beta.messages.create.return_value = response
 
         result = prefill_calories(
             [
@@ -176,7 +202,7 @@ class TestPrefillCalories:
     def test_api_failure_raises_extraction_error(self, mock_anthropic_cls):
         mock_client = MagicMock()
         mock_anthropic_cls.return_value = mock_client
-        mock_client.messages.create.side_effect = RuntimeError("boom")
+        mock_client.beta.messages.create.side_effect = RuntimeError("boom")
 
         with pytest.raises(ExtractionError, match="Claude API call failed"):
             prefill_calories([MissingCalorie(name="flour", unit="g")])
@@ -198,7 +224,7 @@ class TestPrefillCalories:
         response.content = [tool_block]
         response.usage.input_tokens = 1
         response.usage.output_tokens = 1
-        mock_client.messages.create.return_value = response
+        mock_client.beta.messages.create.return_value = response
 
         with pytest.raises(ExtractionError, match="invalid calorie suggestions"):
             prefill_calories([MissingCalorie(name="flour", unit="g")])
